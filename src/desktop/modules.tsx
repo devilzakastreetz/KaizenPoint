@@ -18,7 +18,7 @@ import { useData } from '../context/DataContext';
 import { computeKpis, staffWorkload } from '../lib/analytics';
 import { ROLE_LABEL } from '../lib/constants';
 import type { Role, Ticket } from '../lib/types';
-import { cn, deadlineLabel, formatDateTime, formatDuration, pct } from '../lib/utils';
+import { cn, deadlineLabel, firstName, formatDateTime, formatDuration, pct } from '../lib/utils';
 import { isOverdue, isStaffActive, overdueMs } from '../lib/workflow';
 import { Avatar, Panel, Segmented, StarRating, StatusBadge } from '../components/ui';
 import { KpiCard, PageTitle, TicketTable } from './common';
@@ -38,7 +38,7 @@ export function DashboardModule({ go }: { go: (m: string) => void }) {
 
   return (
     <>
-      <PageTitle title={`Добрый день, ${me.full_name.split(' ')[0]}!`} subtitle="Сводка системы непрерывных улучшений КазНУ им. аль-Фараби" />
+      <PageTitle title={`Добрый день, ${firstName(me.full_name)}!`} subtitle="Сводка системы непрерывных улучшений КазНУ им. аль-Фараби" />
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <KpiCard label="Новые и на рассмотрении" value={incoming.length} icon={<Wrench />} hint="Требуют решения администратора" />
         <KpiCard label="Отчёты на проверке" value={review.length} icon={<ClipboardCheck />} accent="pink" hint="Ожидают приёмки работ" />

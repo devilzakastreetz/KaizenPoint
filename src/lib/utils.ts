@@ -127,3 +127,9 @@ export function errorMessage(e: unknown): string {
 export function photoUrl(src: string): string {
   return src.startsWith('/demo/') ? import.meta.env.BASE_URL + src.slice(1) : src;
 }
+
+/** Имя для обращения. ФИО хранится как «Фамилия Имя», поэтому имя — последнее слово. */
+export function firstName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/);
+  return parts[parts.length - 1] ?? fullName;
+}

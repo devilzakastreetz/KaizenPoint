@@ -23,7 +23,7 @@ import { useAuth, useMe } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { APP_NAME, ROLE_DESCRIPTION, UNIVERSITY } from '../lib/constants';
 import { backend } from '../lib/api';
-import { cn } from '../lib/utils';
+import { cn, firstName } from '../lib/utils';
 import { TicketSheet } from '../components/TicketDetail';
 import { Modal } from '../components/ui';
 import { UserHome } from './UserHome';
@@ -124,7 +124,7 @@ export function MobileApp({ onDesktop }: { onDesktop?: () => void }) {
             </div>
             <button onClick={() => setTab('profile')} className="mt-5 flex w-full items-center justify-between text-left">
               <span>
-                <span className="block text-xl font-semibold">Сәлем, {me.full_name.split(' ')[0]}!</span>
+                <span className="block text-xl font-semibold">Сәлем, {firstName(me.full_name)}!</span>
                 <span className="mt-0.5 block text-sm text-white/85">{ROLE_DESCRIPTION[me.role]} · {UNIVERSITY}</span>
               </span>
               <ChevronRight className="h-6 w-6 text-white/80" />

@@ -13,8 +13,8 @@ import { IS_DESKTOP_APP } from '../lib/device';
 
 const REPO = 'https://github.com/devilzakastreetz/KaizenPoint';
 const DOWNLOADS = [
-  { icon: <Monitor className="h-5 w-5" />, title: 'Компьютер (Windows)', note: 'Админ-панель', href: `/releases/latest/download/KaizenPoint-Admin-Setup.exe` },
-  { icon: <Smartphone className="h-5 w-5" />, title: 'Android', note: 'APK', href: `/releases/latest/download/KaizenPoint.apk` },
+  { icon: <Monitor className="h-5 w-5" />, title: 'Компьютер (Windows)', note: 'Админ-панель', href: `${REPO}/releases/latest/download/KaizenPoint-Admin-Setup.exe` },
+  { icon: <Smartphone className="h-5 w-5" />, title: 'Android', note: 'APK', href: `${REPO}/releases/latest/download/KaizenPoint.apk` },
   { icon: <Apple className="h-5 w-5" />, title: 'iPhone', note: 'Safari → «На экран Домой»', href: 'https://devilzakastreetz.github.io/KaizenPoint/' },
 ];
 

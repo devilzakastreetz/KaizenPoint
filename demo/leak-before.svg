@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#F1F5F9"/>
+  <rect width="800" height="120" fill="#E2E8F0"/>
+  <ellipse cx="400" cy="110" rx="150" ry="40" fill="#A8A29E" opacity=".55"/>
+  <path d="M390 150 q10 25 0 40 q-10 -15 0 -40z" fill="#38BDF8"/>
+  <path d="M430 230 q10 25 0 40 q-10 -15 0 -40z" fill="#38BDF8"/>
+  <path d="M370 320 q10 25 0 40 q-10 -15 0 -40z" fill="#38BDF8"/>
+  <rect x="0" y="440" width="800" height="160" fill="#CBD5E1"/>
+  <ellipse cx="400" cy="500" rx="230" ry="38" fill="#7DD3FC" opacity=".7"/>
+  <rect x="640" y="330" width="60" height="44" rx="6" fill="#fff" stroke="#94A3B8" stroke-width="4"/>
+  <circle cx="660" cy="352" r="5" fill="#64748B"/><circle cx="680" cy="352" r="5" fill="#64748B"/>
+  <rect x="40" y="540" width="300" height="40" rx="20" fill="#0F172A" opacity=".75"/>
+  <text x="190" y="567" text-anchor="middle" font-family="Segoe UI, Arial" font-size="20" fill="#fff">Библиотека · 2 этаж</text>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#F1F5F9"/>
+  <rect x="0" y="430" width="800" height="170" fill="#CBD5E1"/>
+  <g fill="#78716C">
+    <rect x="140" y="300" width="140" height="20" rx="6"/><rect x="150" y="320" width="12" height="120"/><rect x="258" y="320" width="12" height="120"/>
+    <rect x="150" y="190" width="12" height="110" transform="rotate(-25 156 300)"/><rect x="258" y="230" width="12" height="70"/>
+  </g>
+  <g fill="#78716C">
+    <rect x="460" y="320" width="140" height="20" rx="6" transform="rotate(12 530 330)"/><rect x="470" y="340" width="12" height="100"/><rect x="580" y="350" width="12" height="90" transform="rotate(10 586 395)"/>
+  </g>
+  <path d="M280 260 l40 -20 M300 280 l30 10" stroke="#EF4444" stroke-width="6" stroke-linecap="round"/>
+  <rect x="40" y="540" width="260" height="40" rx="20" fill="#0F172A" opacity=".75"/>
+  <text x="170" y="567" text-anchor="middle" font-family="Segoe UI, Arial" font-size="20" fill="#fff">Ауд. 112 · до</text>
+</svg>

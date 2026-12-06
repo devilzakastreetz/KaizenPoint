@@ -10,7 +10,7 @@ import { DEMO_PASSWORD } from '../constants';
 import { applyStatusTimestamps, canTransition, notificationTargets } from '../workflow';
 import { blobToDataUrl, compressImage } from '../utils';
 
-const STORE_KEY = 'kaizenpoint-demo-v1';
+const STORE_KEY = 'kaizenpoint-demo-v2';
 const SESSION_KEY = 'kaizenpoint-demo-session';
 
 type State = ReturnType<typeof buildSeed> & { passwords: Record<string, string> };

@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Hourglass, Lightbulb, MapPin, Repeat2, TriangleAl
 import { useData } from '../context/DataContext';
 import { TYPE_LABEL } from '../lib/constants';
 import type { Ticket } from '../lib/types';
-import { cn, deadlineLabel, formatDateTime, formatLong } from '../lib/utils';
+import { cn, deadlineLabel, formatDateTime, formatLong, photoUrl } from '../lib/utils';
 import { flowFor } from '../lib/workflow';
 import { TicketActions } from './TicketActions';
 import { Avatar, Chip, PriorityBadge, StarRating, StatusBadge } from './ui';
@@ -51,13 +51,13 @@ function Photo({ src, label }: { src: string; label: string }) {
   return (
     <>
       <button onClick={() => setZoom(true)} className="group relative overflow-hidden rounded-2xl bg-slate-100 text-left">
-        <img src={src} alt={label} className="aspect-[4/3] w-full object-cover" />
+        <img src={photoUrl(src)} alt={label} className="aspect-[4/3] w-full object-cover" />
         <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-ink">{label}</span>
         <ZoomIn className="absolute bottom-2 right-2 h-5 w-5 text-white opacity-0 drop-shadow transition group-hover:opacity-100" />
       </button>
       {zoom && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4" onClick={() => setZoom(false)}>
-          <img src={src} alt={label} className="max-h-full max-w-full rounded-xl" />
+          <img src={photoUrl(src)} alt={label} className="max-h-full max-w-full rounded-xl" />
           <button className="absolute right-4 top-4 rounded-full bg-white/20 p-2 text-white" aria-label="Закрыть">
             <X className="h-6 w-6" />
           </button>

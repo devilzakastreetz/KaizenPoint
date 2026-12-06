@@ -137,7 +137,7 @@ export const TYPE_LABEL: Record<TicketType, string> = {
 export const DEMO_PASSWORD = 'Kaizen2026!';
 
 export const DEMO_ACCOUNTS: { role: Role; email: string; name: string; hint: string }[] = [
-  { role: 'user', email: 'student@kaizenpoint.kz', name: 'Айгерим Нурланова', hint: 'Студентка 3 курса' },
-  { role: 'staff', email: 'staff@kaizenpoint.kz', name: 'Ерлан Сейтказиев', hint: 'Техслужба' },
-  { role: 'admin', email: 'admin@kaizenpoint.kz', name: 'Асель Ахметова', hint: 'Диспетчер деканата' },
+  { role: 'user', email: 'student@kaizenpoint.kz', name: 'Толымхан Асель', hint: 'Студентка 3 курса' },
+  { role: 'staff', email: 'staff@kaizenpoint.kz', name: 'Акшалова Анеля', hint: 'Техслужба' },
+  { role: 'admin', email: 'admin@kaizenpoint.kz', name: 'Рахым Сағыныш', hint: 'Диспетчер деканата' },
 ];

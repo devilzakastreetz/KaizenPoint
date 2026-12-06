@@ -11,7 +11,7 @@
 |---|---|---|
 | **Пользователь** (студент / преподаватель) | мобильное приложение | подача проблемы (название, категория, описание, место, фото; способ решения — опционально) и Kaizen-предложения (название, категория, описание, способ решения, ожидаемый эффект; место и фото — опционально), «Мои обращения и статусы», уведомления, оценка 1–5 ★ или возврат на доработку с причиной |
 | **Персонал** (техслужба / хозотдел / IT) | мобильное приложение | список задач со сроками, «Принять в работу», причина задержки, отчёт (комментарий + фото «после») на проверку |
-| **Администратор** (деканат / диспетчер) | мобильная версия + компьютерная программа | 8 модулей: главная панель, управление заявками, Kaizen-предложения, персонал, контроль исполнения, обратная связь, аналитика (KPI), история операций |
+| **Администратор** (деканат / диспетчер) | приложение для ПК (Windows) или мобильная версия — **только на одном привязанном устройстве** | 8 модулей: главная панель, управление заявками, Kaizen-предложения, персонал, контроль исполнения, обратная связь, аналитика (KPI), история операций |
 
 **Цепочки статусов (регламент — таблица `workflow_transitions` + триггер-валидатор):**
 
@@ -20,7 +20,23 @@
 
 ## Стек
 
-Vite · React · TypeScript · Tailwind CSS v4 · Lucide · Recharts · Supabase (PostgreSQL, Auth, Realtime, Storage) · vite-plugin-pwa · Capacitor (Android / iOS)
+Vite · React · TypeScript · Tailwind CSS v4 · Lucide · Recharts · Supabase (PostgreSQL, Auth, Realtime, Storage) · vite-plugin-pwa · Capacitor (Android / iOS) · Electron (админ-панель для Windows)
+
+## Скачать
+
+| Устройство | Ссылка |
+|---|---|
+| 💻 Компьютер (Windows) — админ-панель | [KaizenPoint-Admin-Setup.exe](https://github.com/devilzakastreetz/KaizenPoint/releases/latest/download/KaizenPoint-Admin-Setup.exe) |
+| 🤖 Android | [KaizenPoint.apk](https://github.com/devilzakastreetz/KaizenPoint/releases/latest/download/KaizenPoint.apk) |
+| 📱 iPhone | [веб-приложение](https://devilzakastreetz.github.io/KaizenPoint/) → Safari → «Поделиться» → «На экран Домой» |
+
+Сборки создаёт GitHub Actions (.github/workflows/release.yml) при пуше тега `v*`.
+
+## Приватная админ-панель
+
+- Приложение для компьютера — отдельная сборка (`vite --mode electron`), в которой есть только админ-панель; пользователей и персонал оно не пускает.
+- Аккаунт администратора привязывается к **первому устройству**, с которого он вошёл (компьютер или смартфон). Клиент передаёт заголовок `x-device-id`, а сервер (`is_admin()`, RLS и триггеры) даёт права администратора только с этого устройства. С других устройств вход отклоняется.
+- Сменить устройство: «Отвязать устройство» в админ-панели (на привязанном устройстве) или `delete from public.admin_devices;` в SQL Editor.
 
 ## Запуск
 
@@ -38,11 +54,19 @@ npm run dev
 3. Скопируйте `.env.example` в `.env` и вставьте **Project URL** и **anon public key** из *Project Settings → API*.
 4. Перезапустите `npm run dev`.
 
-Демо-аккаунты (пароль `Kaizen2026!`): `student@kaizenpoint.kz`, `staff@kaizenpoint.kz`, `admin@kaizenpoint.kz` (+ `teacher@`, `hoz@`, `it@`, `student2@`).
+Аккаунты команды: Рахым Сағыныш — администратор, Акшалова Анеля — персонал, Толымхан Асель и Пукаева Алина — пользователи. Пароли в репозиторий не попадают: в `schema.sql` стоят заглушки `change-me-…`.
+
+### Приложение для ПК (Windows)
+
+```bash
+npm run desktop     # запустить админ-панель в Electron
+npm run dist:win    # собрать установщик release/KaizenPoint-Admin-Setup.exe
+```
+
 
 ### Android (.apk)
 
-Нужны Android Studio (JDK 17+ и Android SDK).
+Нужны Android Studio (JDK 21 и Android SDK).
 
 ```bash
 npm run build
@@ -64,7 +88,9 @@ cd android
 supabase/schema.sql        БД: таблицы, триггеры, RLS, Storage, Realtime, демо-данные
 src/lib/                   типы, регламент статусов, KPI, слой данных (Supabase / демо)
 src/mobile/                мобильное приложение (пользователь, персонал, админ)
-src/desktop/               компьютерная программа администратора (8 модулей)
+src/desktop/               админ-панель (8 модулей)
+electron/main.cjs          приложение для ПК (окно админ-панели)
+.github/workflows/         сборка exe / apk / веб-версии и публикация релиза
 src/components/            карточка заявки, действия по ролям, UI-компоненты
 public/demo/               иллюстрации «до/после» для демо-заявок
 ```

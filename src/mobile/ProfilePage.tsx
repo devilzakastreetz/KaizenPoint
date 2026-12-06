@@ -5,6 +5,7 @@ import { useData } from '../context/DataContext';
 import { Avatar, Button, Field, StarRating, inputCls } from '../components/ui';
 import { ROLE_DESCRIPTION, ROLE_LABEL } from '../lib/constants';
 import { isCompleted } from '../lib/workflow';
+import { AdminDeviceCard } from '../components/AdminDeviceCard';
 
 export function ProfilePage() {
   const me = useMe();
@@ -71,6 +72,7 @@ export function ProfilePage() {
         >
           Сохранить
         </Button>
+        {me.role === 'admin' && <AdminDeviceCard className="mb-3 rounded-2xl text-sm" />}
         <Button variant="danger" className="w-full" icon={<LogOut className="h-4 w-4" />} onClick={() => void signOut()}>
           Выйти из аккаунта
         </Button>

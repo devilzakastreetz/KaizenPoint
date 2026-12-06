@@ -8,6 +8,7 @@ import { MobileApp } from './mobile/MobileApp';
 import { AdminDesktop } from './desktop/AdminDesktop';
 import { Logo } from './components/Logo';
 import { Spinner } from './components/ui';
+import { IS_DESKTOP_APP } from './lib/device';
 
 const VIEW_KEY = 'kaizenpoint-view';
 
@@ -37,6 +38,8 @@ function Workspace() {
   };
 
   if (loading) return <Splash />;
+  // Приложение для компьютера — только админ-панель
+  if (IS_DESKTOP_APP) return <AdminDesktop />;
   if (profile?.role === 'admin' && view === 'desktop') return <AdminDesktop onMobile={() => switchTo('mobile')} />;
   return <MobileApp onDesktop={profile?.role === 'admin' && !Capacitor.isNativePlatform() ? () => switchTo('desktop') : undefined} />;
 }

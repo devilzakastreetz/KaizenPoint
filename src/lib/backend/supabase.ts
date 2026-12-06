@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend } from './types';
 import type { AppNotification, Feedback, HistoryEntry, Profile, Ticket } from '../types';
 import { compressImage } from '../utils';
+import { deviceLabel, getDeviceId, type DeviceClaim, type DeviceInfo } from '../device';
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(translate(res.error.message));
@@ -17,9 +18,12 @@ function translate(msg: string): string {
 }
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
+  const deviceId = getDeviceId();
   const sb: SupabaseClient = createClient(url, anonKey, {
     auth: { persistSession: true, autoRefreshToken: true },
     realtime: { params: { eventsPerSecond: 10 } },
+    // по этому заголовку сервер проверяет, с привязанного ли устройства работает админ
+    global: { headers: { 'x-device-id': deviceId } },
   });
 
   async function loadProfile(id: string): Promise<Profile> {
@@ -124,6 +128,22 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       });
       if (up.error) throw new Error(`Ошибка загрузки фото: ${up.error.message}`);
       return sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+    },
+
+    async claimAdminDevice() {
+      const res = await sb.rpc('claim_admin_device', { p_device: deviceId, p_label: deviceLabel() });
+      return check(res) as DeviceClaim;
+    },
+
+    async releaseAdminDevice() {
+      const res = await sb.rpc('release_admin_device', { p_device: deviceId });
+      return check(res) as boolean;
+    },
+
+    async adminDeviceInfo() {
+      const res = await sb.rpc('admin_device_info');
+      const rows = check(res) as DeviceInfo[];
+      return rows[0] ?? null;
     },
 
     subscribe(me, onChange, onStatus) {

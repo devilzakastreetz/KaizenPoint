@@ -22,6 +22,7 @@ drop table if exists public.notifications cascade;
 drop table if exists public.ticket_history cascade;
 drop table if exists public.tickets cascade;
 drop table if exists public.workflow_transitions cascade;
+drop table if exists public.admin_devices cascade;
 drop table if exists public.profiles cascade;
 drop sequence if exists public.prb_seq;
 drop sequence if exists public.kzn_seq;
@@ -169,9 +170,73 @@ insert into public.workflow_transitions (type, from_status, to_status, role) val
 -- ---------------------------------------------------------------------
 -- 2. Вспомогательные функции
 -- ---------------------------------------------------------------------
+-- Приватная админ-панель: аккаунт администратора привязан к одному устройству.
+-- Клиент отправляет заголовок x-device-id; права администратора действуют
+-- только с привязанного устройства (компьютер ИЛИ смартфон).
+create table if not exists public.admin_devices (
+  user_id      uuid primary key references public.profiles(id) on delete cascade,
+  device_id    text not null,
+  device_label text,
+  bound_at     timestamptz not null default now()
+);
+alter table public.admin_devices enable row level security;  -- политик нет: доступ только через функции ниже
+
+create or replace function public.request_device() returns text
+language sql stable set search_path = public as $$
+  select nullif(coalesce(current_setting('request.headers', true), '')::json->>'x-device-id', '');
+$$;
+
+create or replace function public.admin_device_ok() returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    -- нет HTTP-заголовков (Realtime, SQL-консоль) — проверку выполняет следующий REST-запрос
+    when coalesce(current_setting('request.headers', true), '') = '' then true
+    else exists (select 1 from public.admin_devices d
+                 where d.user_id = auth.uid() and d.device_id = public.request_device())
+  end;
+$$;
+
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce((select role = 'admin' from public.profiles where id = auth.uid()), false);
+  select coalesce((select role = 'admin' from public.profiles where id = auth.uid()), false)
+         and public.admin_device_ok();
+$$;
+
+-- Привязка: первое устройство, с которого вошёл админ, становится единственным.
+-- Ответ: bound (привязано сейчас) | ok (это и есть привязанное) | denied | not_admin
+create or replace function public.claim_admin_device(p_device text, p_label text default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare cur text;
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and role = 'admin') then
+    return 'not_admin';
+  end if;
+  if coalesce(p_device, '') = '' or p_device is distinct from public.request_device() then
+    return 'denied';
+  end if;
+  select device_id into cur from public.admin_devices where user_id = auth.uid();
+  if cur is null then
+    insert into public.admin_devices (user_id, device_id, device_label) values (auth.uid(), p_device, p_label);
+    return 'bound';
+  elsif cur = p_device then
+    update public.admin_devices set device_label = coalesce(p_label, device_label) where user_id = auth.uid();
+    return 'ok';
+  end if;
+  return 'denied';
+end $$;
+
+-- Отвязка возможна только с привязанного устройства
+create or replace function public.release_admin_device(p_device text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.admin_devices
+  where user_id = auth.uid() and device_id = p_device and p_device = public.request_device();
+  return found;
+end $$;
+
+create or replace function public.admin_device_info() returns table(device_label text, bound_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select device_label, bound_at from public.admin_devices where user_id = auth.uid();
 $$;
 
 create or replace function public.is_seeding() returns boolean
@@ -299,6 +364,8 @@ begin
 
   if uid is not null then
     select role into r from public.profiles where id = uid;
+    -- админ с непривязанного устройства действует как обычный пользователь
+    if r = 'admin' and not public.admin_device_ok() then r := 'user'; end if;
 
     -- защита полей по ролям
     if r <> 'admin' then
@@ -400,6 +467,13 @@ revoke execute on function public.tickets_before_update() from public, anon, aut
 revoke execute on function public.tickets_after_update() from public, anon, authenticated;
 revoke execute on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
+revoke execute on function public.request_device() from public, anon;
+revoke execute on function public.admin_device_ok() from public, anon;
+revoke execute on function public.claim_admin_device(text, text) from public, anon;
+revoke execute on function public.release_admin_device(text) from public, anon;
+revoke execute on function public.admin_device_info() from public, anon;
+grant execute on function public.request_device(), public.admin_device_ok(),public.claim_admin_device(text, text),
+  public.release_admin_device(text), public.admin_device_info() to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 4. RLS-политики
@@ -478,24 +552,23 @@ end $$;
 
 -- =====================================================================
 -- 7. ДЕМОНСТРАЦИОННЫЕ ДАННЫЕ
---    Пароль всех демо-аккаунтов: Kaizen2026!
+--    Команда проекта: 1 администратор, 1 сотрудник (персонал), 2 пользователя.
+--    Пароли в репозиторий не попадают: замените 'change-me-…' перед запуском
+--    (или задайте пароли в Supabase → Authentication → Users).
 -- =====================================================================
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
                         raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
                         confirmation_token, email_change, email_change_token_new, recovery_token)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
-       extensions.crypt('Kaizen2026!', extensions.gen_salt('bf')), now(),
+       extensions.crypt(u.pw, extensions.gen_salt('bf')), now(),
        '{"provider":"email","providers":["email"]}'::jsonb,
        jsonb_build_object('full_name', u.full_name), now(), now(), '', '', '', ''
 from (values
-  ('00000000-0000-4000-a000-000000000001'::uuid, 'admin@kaizenpoint.kz',    'Асель Ахметова'),
-  ('00000000-0000-4000-a000-000000000002'::uuid, 'student@kaizenpoint.kz',  'Айгерим Нурланова'),
-  ('00000000-0000-4000-a000-000000000003'::uuid, 'teacher@kaizenpoint.kz',  'Бауыржан Омаров'),
-  ('00000000-0000-4000-a000-000000000004'::uuid, 'staff@kaizenpoint.kz',    'Ерлан Сейтказиев'),
-  ('00000000-0000-4000-a000-000000000005'::uuid, 'hoz@kaizenpoint.kz',      'Марат Жумабеков'),
-  ('00000000-0000-4000-a000-000000000006'::uuid, 'it@kaizenpoint.kz',       'Динара Касымова'),
-  ('00000000-0000-4000-a000-000000000007'::uuid, 'student2@kaizenpoint.kz', 'Дамир Абенов')
-) as u(id, email, full_name)
+  ('00000000-0000-4000-a000-000000000001'::uuid, 'sagynysh.rakhym@kaizenpoint.kz',  'Рахым Сағыныш',  'change-me-admin'),
+  ('00000000-0000-4000-a000-000000000004'::uuid, 'akshalova.anelya@kaizenpoint.kz', 'Акшалова Анеля', 'change-me-staff'),
+  ('00000000-0000-4000-a000-000000000002'::uuid, 'tolymkhan.assel@kaizenpoint.kz',  'Толымхан Асель', 'change-me-user1'),
+  ('00000000-0000-4000-a000-000000000003'::uuid, 'pukayeva.alina@kaizenpoint.kz',   'Пукаева Алина',  'change-me-user2')
+) as u(id, email, full_name, pw)
 on conflict (id) do nothing;
 
 insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -507,13 +580,10 @@ where u.id::text like '00000000-0000-4000-a000-00000000000%'
   and not exists (select 1 from auth.identities i where i.user_id = u.id and i.provider = 'email');
 
 insert into public.profiles (id, full_name, email, role, position, department) values
-  ('00000000-0000-4000-a000-000000000001', 'Асель Ахметова',    'admin@kaizenpoint.kz',    'admin', 'Диспетчер деканата',              'Деканат ВШЭБ'),
-  ('00000000-0000-4000-a000-000000000002', 'Айгерим Нурланова', 'student@kaizenpoint.kz',  'user',  'Студентка 3 курса, «Менеджмент»', 'ВШЭБ'),
-  ('00000000-0000-4000-a000-000000000003', 'Бауыржан Омаров',   'teacher@kaizenpoint.kz',  'user',  'Ст. преподаватель кафедры менеджмента', 'ВШЭБ'),
-  ('00000000-0000-4000-a000-000000000004', 'Ерлан Сейтказиев',  'staff@kaizenpoint.kz',    'staff', 'Инженер аудио-видеооборудования', 'Техслужба'),
-  ('00000000-0000-4000-a000-000000000005', 'Марат Жумабеков',   'hoz@kaizenpoint.kz',      'staff', 'Мастер хозяйственной части',      'Хозотдел'),
-  ('00000000-0000-4000-a000-000000000006', 'Динара Касымова',   'it@kaizenpoint.kz',       'staff', 'Системный администратор',         'IT-отдел'),
-  ('00000000-0000-4000-a000-000000000007', 'Дамир Абенов',      'student2@kaizenpoint.kz', 'user',  'Студент 2 курса, «Финансы»',      'ВШЭБ')
+  ('00000000-0000-4000-a000-000000000001', 'Рахым Сағыныш',  'sagynysh.rakhym@kaizenpoint.kz',  'admin', 'Диспетчер деканата',              'Деканат ВШЭБ'),
+  ('00000000-0000-4000-a000-000000000004', 'Акшалова Анеля', 'akshalova.anelya@kaizenpoint.kz', 'staff', 'Инженер технической службы',      'Техслужба'),
+  ('00000000-0000-4000-a000-000000000002', 'Толымхан Асель', 'tolymkhan.assel@kaizenpoint.kz',  'user',  'Студентка 3 курса, «Менеджмент»', 'ВШЭБ'),
+  ('00000000-0000-4000-a000-000000000003', 'Пукаева Алина',  'pukayeva.alina@kaizenpoint.kz',   'user',  'Студентка 3 курса, «Маркетинг»',  'ВШЭБ')
 on conflict (id) do update set full_name = excluded.full_name, email = excluded.email, role = excluded.role,
   position = excluded.position, department = excluded.department;
 
@@ -525,9 +595,9 @@ with ids as (
          '00000000-0000-4000-a000-000000000002'::uuid as stu,
          '00000000-0000-4000-a000-000000000003'::uuid as tch,
          '00000000-0000-4000-a000-000000000004'::uuid as e1,
-         '00000000-0000-4000-a000-000000000005'::uuid as e2,
-         '00000000-0000-4000-a000-000000000006'::uuid as e3,
-         '00000000-0000-4000-a000-000000000007'::uuid as stu2
+         '00000000-0000-4000-a000-000000000004'::uuid as e2,
+         '00000000-0000-4000-a000-000000000004'::uuid as e3,
+         '00000000-0000-4000-a000-000000000003'::uuid as stu2
 )
 insert into public.tickets (number, type, title, category, description, location, solution, expected_effect, priority, status,
   author_id, assignee_id, deadline, photo_before_url, photo_after_url, report_comment, delay_reason,
@@ -688,21 +758,21 @@ declare
   stu uuid := '00000000-0000-4000-a000-000000000002';
   tch uuid := '00000000-0000-4000-a000-000000000003';
   e1  uuid := '00000000-0000-4000-a000-000000000004';
-  e2  uuid := '00000000-0000-4000-a000-000000000005';
-  e3  uuid := '00000000-0000-4000-a000-000000000006';
-  s2  uuid := '00000000-0000-4000-a000-000000000007';
+  e2  uuid := '00000000-0000-4000-a000-000000000004';
+  e3  uuid := '00000000-0000-4000-a000-000000000004';
+  s2  uuid := '00000000-0000-4000-a000-000000000003';
 begin
   perform pg_temp.h('PRB-001', stu, null, 'Новая', 'Заявка о проблеме создана', now() - interval '2 days');
   perform pg_temp.h('PRB-001', adm, 'Новая', 'На рассмотрении', 'Приоритет: высокий', now() - interval '47 hours');
-  perform pg_temp.h('PRB-001', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Ерлан Сейтказиев', now() - interval '45 hours');
+  perform pg_temp.h('PRB-001', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Акшалова Анеля', now() - interval '45 hours');
   perform pg_temp.h('PRB-001', e1, 'Назначен исполнитель', 'Принята в работу', 'Диагностика: перегорела лампа', now() - interval '28 hours');
 
   perform pg_temp.h('PRB-002', s2, null, 'Новая', 'Заявка о проблеме создана', now() - interval '4 days');
   perform pg_temp.h('PRB-002', adm, 'Новая', 'На рассмотрении', 'Критично: рядом розетки', now() - interval '94 hours');
-  perform pg_temp.h('PRB-002', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Марат Жумабеков', now() - interval '91 hours');
+  perform pg_temp.h('PRB-002', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Акшалова Анеля', now() - interval '91 hours');
 
   perform pg_temp.h('PRB-003', stu, null, 'Новая', 'Заявка о проблеме создана', now() - interval '12 days');
-  perform pg_temp.h('PRB-003', adm, 'Новая', 'Назначен исполнитель', 'Исполнитель: Динара Касымова', now() - interval '287 hours');
+  perform pg_temp.h('PRB-003', adm, 'Новая', 'Назначен исполнитель', 'Исполнитель: Акшалова Анеля', now() - interval '287 hours');
   perform pg_temp.h('PRB-003', e3, 'Назначен исполнитель', 'Принята в работу', null, now() - interval '286 hours');
   perform pg_temp.h('PRB-003', e3, 'Принята в работу', 'На проверке', 'Перезагружен контроллер, обновлены сертификаты', now() - interval '264 hours');
   perform pg_temp.h('PRB-003', adm, 'На проверке', 'Выполнена', 'Отчёт принят', now() - interval '262 hours');
@@ -710,7 +780,7 @@ begin
 
   perform pg_temp.h('PRB-004', tch, null, 'Новая', 'Заявка о проблеме создана', now() - interval '3 days');
   perform pg_temp.h('PRB-004', adm, 'Новая', 'На рассмотрении', null, now() - interval '68 hours');
-  perform pg_temp.h('PRB-004', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Марат Жумабеков', now() - interval '67 hours');
+  perform pg_temp.h('PRB-004', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Акшалова Анеля', now() - interval '67 hours');
   perform pg_temp.h('PRB-004', e2, 'Назначен исполнитель', 'Принята в работу', null, now() - interval '48 hours');
   perform pg_temp.h('PRB-004', e2, 'Принята в работу', 'На проверке', 'Заменены 6 стульев, 2 отремонтированы', now() - interval '5 hours');
 
@@ -721,13 +791,13 @@ begin
 
   perform pg_temp.h('PRB-007', stu, null, 'Новая', 'Заявка о проблеме создана', now() - interval '6 days');
   perform pg_temp.h('PRB-007', adm, 'Новая', 'На рассмотрении', null, now() - interval '143 hours');
-  perform pg_temp.h('PRB-007', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Динара Касымова', now() - interval '142 hours');
+  perform pg_temp.h('PRB-007', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Акшалова Анеля', now() - interval '142 hours');
   perform pg_temp.h('PRB-007', e3, 'Назначен исполнитель', 'Принята в работу', null, now() - interval '141 hours');
   perform pg_temp.h('PRB-007', e3, 'Принята в работу', 'На проверке', 'Исправлена синхронизация', now() - interval '100 hours');
   perform pg_temp.h('PRB-007', adm, 'На проверке', 'Выполнена', 'Отчёт принят, ждём подтверждения автора', now() - interval '96 hours');
 
   perform pg_temp.h('PRB-008', tch, null, 'Новая', 'Заявка о проблеме создана', now() - interval '45 days');
-  perform pg_temp.h('PRB-008', adm, 'Новая', 'Назначен исполнитель', 'Исполнитель: Ерлан Сейтказиев', now() - interval '1074 hours');
+  perform pg_temp.h('PRB-008', adm, 'Новая', 'Назначен исполнитель', 'Исполнитель: Акшалова Анеля', now() - interval '1074 hours');
   perform pg_temp.h('PRB-008', e1, 'Назначен исполнитель', 'Принята в работу', null, now() - interval '1056 hours');
   perform pg_temp.h('PRB-008', e1, 'Принята в работу', 'На проверке', 'Заменён кабель', now() - interval '41 days');
   perform pg_temp.h('PRB-008', adm, 'На проверке', 'Выполнена', null, now() - interval '40 days');
@@ -735,7 +805,7 @@ begin
 
   perform pg_temp.h('PRB-009', stu, null, 'Новая', 'Заявка о проблеме создана', now() - interval '8 days');
   perform pg_temp.h('PRB-009', adm, 'Новая', 'На рассмотрении', null, now() - interval '190 hours');
-  perform pg_temp.h('PRB-009', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Марат Жумабеков', now() - interval '188 hours');
+  perform pg_temp.h('PRB-009', adm, 'На рассмотрении', 'Назначен исполнитель', 'Исполнитель: Акшалова Анеля', now() - interval '188 hours');
   perform pg_temp.h('PRB-009', e2, 'Назначен исполнитель', 'Принята в работу', null, now() - interval '168 hours');
   perform pg_temp.h('PRB-009', e2, 'Принята в работу', 'На проверке', 'Отрегулирована фурнитура', now() - interval '6 days');
   perform pg_temp.h('PRB-009', adm, 'На проверке', 'Выполнена', null, now() - interval '5 days');
@@ -811,9 +881,10 @@ reset kaizen.seeding;
 select setval('public.prb_seq', 10);
 select setval('public.kzn_seq', 7);
 
--- Готово. Демо-аккаунты (пароль Kaizen2026!):
---   admin@kaizenpoint.kz   — Администратор (деканат / диспетчер)
---   student@kaizenpoint.kz — Пользователь (студентка)
---   teacher@kaizenpoint.kz — Пользователь (преподаватель)
---   staff@kaizenpoint.kz   — Персонал (техслужба)
---   hoz@kaizenpoint.kz, it@kaizenpoint.kz — Персонал (хозотдел, IT)
+-- Готово. Аккаунты команды:
+--   sagynysh.rakhym@kaizenpoint.kz  — Рахым Сағыныш, Администратор
+--   akshalova.anelya@kaizenpoint.kz — Акшалова Анеля, Персонал
+--   tolymkhan.assel@kaizenpoint.kz  — Толымхан Асель, Пользователь
+--   pukayeva.alina@kaizenpoint.kz   — Пукаева Алина, Пользователь
+-- Админ-панель привязывается к первому устройству, с которого войдёт администратор.
+-- Сброс привязки: delete from public.admin_devices;

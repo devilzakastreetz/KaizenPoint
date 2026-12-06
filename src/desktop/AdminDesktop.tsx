@@ -18,6 +18,8 @@ import { useData } from '../context/DataContext';
 import { backend } from '../lib/api';
 import { APP_NAME, UNIVERSITY } from '../lib/constants';
 import { cn, timeAgo } from '../lib/utils';
+import { IS_DESKTOP_APP } from '../lib/device';
+import { AdminDeviceCard } from '../components/AdminDeviceCard';
 import { Avatar } from '../components/ui';
 import { Logo } from '../components/Logo';
 import { TicketDetail } from '../components/TicketDetail';
@@ -35,22 +37,13 @@ import { isOverdue, isStaffActive } from '../lib/workflow';
 
 type ModuleId = 'dashboard' | 'problems' | 'kaizen' | 'staff' | 'control' | 'feedback' | 'analytics' | 'audit';
 
-export function AdminDesktop({ onMobile }: { onMobile: () => void }) {
+export function AdminDesktop({ onMobile }: { onMobile?: () => void }) {
   const me = useMe();
   const { signOut } = useAuth();
   const data = useData();
   const [mod, setMod] = useState<ModuleId>('dashboard');
   const [bell, setBell] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (bellRef.current && !bellRef.current.contains(e.target as Node)) setBell(false);
-    };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, []);
-
   const counts: Partial<Record<ModuleId, number>> = {
     problems: data.tickets.filter((t) => t.type === 'problem' && t.status === 'Новая').length,
     kaizen: data.tickets.filter((t) => t.type === 'kaizen' && (t.status === 'Новая' || t.status === 'На рассмотрении')).length,
@@ -114,9 +107,12 @@ export function AdminDesktop({ onMobile }: { onMobile: () => void }) {
           ))}
         </nav>
         <div className="space-y-2 border-t border-slate-100 pt-4">
-          <button onClick={onMobile} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
-            <Smartphone className="h-[18px] w-[18px] text-slate-400" /> Мобильный режим
-          </button>
+          <AdminDeviceCard />
+          {onMobile && !IS_DESKTOP_APP && (
+            <button onClick={onMobile} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
+              <Smartphone className="h-[18px] w-[18px] text-slate-400" /> Мобильный режим
+            </button>
+          )}
           <div className="flex items-center gap-3 rounded-xl bg-ice p-3">
             <Avatar profile={me} size={36} />
             <div className="min-w-0 flex-1">
@@ -134,7 +130,7 @@ export function AdminDesktop({ onMobile }: { onMobile: () => void }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200/70 bg-white/80 px-8 backdrop-blur">
           <p className="text-sm text-slate-500">
-            Компьютерная программа администратора · <span className="font-medium text-ink">{nav.find((n) => n.id === mod)?.label}</span>
+            {IS_DESKTOP_APP ? 'KaizenPoint Admin · приложение для ПК' : 'Админ-панель'} · <span className="font-medium text-ink">{nav.find((n) => n.id === mod)?.label}</span>
           </p>
           <div className="flex items-center gap-3">
             <span className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium', data.online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700')}>

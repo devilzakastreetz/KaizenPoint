@@ -1,4 +1,5 @@
 import type { Feedback, NewTicketInput, Profile, Snapshot, Ticket, TicketPatch } from '../types';
+import type { DeviceClaim, DeviceInfo } from '../device';
 
 export interface Backend {
   mode: 'supabase' | 'demo';
@@ -16,4 +17,8 @@ export interface Backend {
   /** Подписка на изменения (Realtime / BroadcastChannel). Возвращает отписку. */
   subscribe(me: Profile, onChange: () => void, onStatus?: (online: boolean) => void): () => void;
   resetDemo?(): void;
+  /** Привязка админ-панели к этому устройству (только Supabase) */
+  claimAdminDevice?(): Promise<DeviceClaim>;
+  releaseAdminDevice?(): Promise<boolean>;
+  adminDeviceInfo?(): Promise<DeviceInfo | null>;
 }

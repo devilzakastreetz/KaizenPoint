@@ -122,3 +122,8 @@ export function errorMessage(e: unknown): string {
   if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
   return String(e);
 }
+
+/** Путь к фото: демо-картинки (/demo/...) — относительно базового адреса сборки (Pages, file:// в Electron) */
+export function photoUrl(src: string): string {
+  return src.startsWith('/demo/') ? import.meta.env.BASE_URL + src.slice(1) : src;
+}

@@ -41,3 +41,7 @@ ios/DerivedData/
 
 # Локальные настройки Claude
 .claude/
+
+# Приложение для ПК (Electron)
+dist-desktop/
+release/

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#F1F5F9"/>
+  <circle cx="400" cy="270" r="130" fill="#E2E8F0"/>
+  <path d="M400 180 L490 340 H310 Z" fill="#FBCFE8" stroke="#EC4899" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="393" y="235" width="14" height="60" rx="7" fill="#EC4899"/>
+  <circle cx="400" cy="315" r="9" fill="#EC4899"/>
+  <rect x="40" y="540" width="280" height="40" rx="20" fill="#0F172A" opacity=".75"/>
+  <text x="180" y="567" text-anchor="middle" font-family="Segoe UI, Arial" font-size="20" fill="#fff">Фото проблемы · до</text>
+</svg>

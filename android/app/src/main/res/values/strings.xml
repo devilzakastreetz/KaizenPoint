@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KaizenPoint</string>
+    <string name="title_activity_main">KaizenPoint</string>
+    <string name="package_name">kz.kaznu.kaizenpoint</string>
+    <string name="custom_url_scheme">kz.kaznu.kaizenpoint</string>
+</resources>

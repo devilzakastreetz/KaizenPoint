@@ -1,0 +1,43 @@
+# Зависимости и сборка
+node_modules/
+dist/
+dev-dist/
+*.tsbuildinfo
+
+# Переменные окружения (ключи Supabase)
+.env
+.env.local
+.env.*.local
+
+# Логи
+npm-debug.log*
+yarn-debug.log*
+*.log
+
+# Редакторы и ОС
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Capacitor / Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+android/app/release/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# iOS
+ios/App/Pods/
+ios/App/App/public/
+ios/DerivedData/
+
+# Локальные настройки Claude
+.claude/

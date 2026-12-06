@@ -389,6 +389,18 @@ end $$;
 create trigger tickets_after_update after update on public.tickets
   for each row execute function public.tickets_after_update();
 
+-- Служебные функции нельзя вызывать напрямую через API (/rest/v1/rpc)
+alter function public.is_seeding() set search_path = public;
+revoke execute on function public.notify(uuid, uuid, text, text) from public, anon, authenticated;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.profiles_guard() from public, anon, authenticated;
+revoke execute on function public.tickets_before_insert() from public, anon, authenticated;
+revoke execute on function public.tickets_after_insert() from public, anon, authenticated;
+revoke execute on function public.tickets_before_update() from public, anon, authenticated;
+revoke execute on function public.tickets_after_update() from public, anon, authenticated;
+revoke execute on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+
 -- ---------------------------------------------------------------------
 -- 4. RLS-политики
 -- ---------------------------------------------------------------------
